@@ -34,7 +34,8 @@ int	monitor_burnout(t_data *data)
 	while (i < data->number_of_coders)
 	{
 		pthread_mutex_lock(&data->coders[i].compile_mutex);
-		if (get_time_in_ms() - data->coders[i].last_compile_start
+		if (data->coders[i].compiles_done < data->number_of_compiles_required
+			&& get_time_in_ms() - data->coders[i].last_compile_start
 			>= data->time_to_burnout)
 		{
 			pthread_mutex_lock(&data->death_lock);

@@ -30,59 +30,48 @@ static t_coder	*prio_edf(t_dongle *dongle)
 	long		deadline1;
 	long		deadline2;
 
-	pthread_mutex_lock(&dongle->queue_lock);
 	c1 = dongle->first_queue;
 	c2 = dongle->second_queue;
-	pthread_mutex_unlock(&dongle->queue_lock);
+	if (c2 == NULL)
+		return (c1);
 	pthread_mutex_lock(&dongle->first_queue->compile_mutex);
 	deadline1 = c1->last_compile_start;
 	pthread_mutex_unlock(&dongle->first_queue->compile_mutex);
 	pthread_mutex_lock(&dongle->second_queue->compile_mutex);
 	deadline2 = c2->last_compile_start;
 	pthread_mutex_unlock(&dongle->second_queue->compile_mutex);
-	if (deadline1 < deadline2)
+	if (deadline1 <= deadline2)
 		return (c1);
 	return (c2);
 }
 
-static t_coder	*edf_dongle(t_coder *coder, t_dongle *dongle)
+static void	edf_dongle(t_coder *coder, t_dongle *dongle)
 {
 	pthread_mutex_lock(&dongle->queue_lock);
 	if (dongle->first_queue == NULL && dongle->second_queue == NULL)
 		dongle->first_queue = coder;
 	else if (dongle->first_queue != NULL && dongle->second_queue == NULL)
-	{
 		dongle->second_queue = coder;
-		return (prio_edf(dongle));
-	}
-	return (dongle->first_queue);
+	pthread_mutex_unlock(&dongle->queue_lock);
 }
 
 static int	wait_for_dongle(t_coder *coder, t_dongle *dongle)
 {
-	t_coder	*prio;
-
+	edf_dongle(coder, dongle);
 	while (1)
 	{
 		if (checking_bornout(coder))
 			return (1);
-		if (check_take_dongle(dongle, coder))
+		pthread_mutex_lock(&dongle->queue_lock);
+		if (prio_edf(dongle) == coder && can_take_dongle(dongle, coder))
 		{
-			prio = edf_dongle(coder, dongle);
-			if (prio == coder)
-			{
-				dongle->is_taken = 1;
-				pthread_mutex_unlock(&dongle->cldw_lock);
-				exit_queue(prio, dongle);
-				pthread_mutex_unlock(&dongle->queue_lock);
-				pthread_mutex_lock(&dongle->dongl);
-				write_status(coder, "has taken a dongle");
-				return (0);
-			}
-			pthread_mutex_unlock(&dongle->cldw_lock);
+			pthread_mutex_lock(&dongle->dongl);
+			exit_queue(coder, dongle);
+			write_status(coder, "has taken a dongle");
 			pthread_mutex_unlock(&dongle->queue_lock);
+			return (0);
 		}
-		pthread_mutex_unlock(&dongle->cldw_lock);
+		pthread_mutex_unlock(&dongle->queue_lock);
 		usleep(100);
 	}
 }

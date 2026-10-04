@@ -14,10 +14,10 @@
 
 void	last_compile(t_coder *coder)
 {
-	usleep(coder->data->time_to_compile * 1000);
 	pthread_mutex_lock(&coder->compile_mutex);
 	coder->last_compile_start = get_time_in_ms();
 	pthread_mutex_unlock(&coder->compile_mutex);
+	usleep(coder->data->time_to_compile * 1000);
 	pthread_mutex_lock(&coder->compile_mutex);
 	coder->compiles_done++;
 	pthread_mutex_unlock(&coder->compile_mutex);

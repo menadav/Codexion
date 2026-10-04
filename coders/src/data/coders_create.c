@@ -14,7 +14,7 @@
 
 void	create_coder(t_data *data, t_coder *coder, int i)
 {
-	coder->id = i;
+	coder->id = i + 1;
 	coder->compiles_done = 0;
 	coder->last_compile_start = 0;
 	coder->data = data;
